@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --bg-main: #fdfcfb;
+    --bg-card: #ffffff;
+    --bg-sidebar: #ffffff;
+    --bg-sidebar-active: #f0f4f8;
+    --text-primary: #1e293b;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --border: #e2e8f0;
+    --accent: #6366f1;
+    --accent-hover: #4f46e5;
+    --secondary: #fbcfe8;
+
+    /* Status Colors */
+    --status-red: #ef4444;
+    --status-amber: #f59e0b;
+    --status-emerald: #10b981;
+    --status-green: #10b981;
+    
+    /* Pastel RAG Status Colors */
+    --emerald-bg: #dcfce7;
+    --emerald-text: #166534;
+    --emerald-border: #bbf7d0;
+    
+    --amber-bg: #fef3c7;
+    --amber-text: #92400e;
+    --amber-border: #fde68a;
+    
+    --rose-bg: #fee2e2;
+    --rose-text: #991b1b;
+    --rose-border: #fecaca;
+    
+    --neutral-bg: #f1f5f9;
+    --neutral-text: #475569;
+    --neutral-border: #e2e8f0;
+
+    /* Pillar Specific Pastels */
+    --p-academic: #e0f2fe;
+    --p-wellbeing: #fbcfe8;
+    --p-staff: #fef3c7;
+    --p-finance: #dcfce7;
+    --p-admissions: #ede9fe;
+    --p-infrastructure: #ffedd5;
+    --p-compliance: #f1f5f9;
+    --p-engagement: #dcfce7;
+  }
+
+  [data-theme="dark"] {
+    --bg-main: #0f172a;
+    --bg-card: #1e293b;
+    --bg-sidebar: #020617;
+    --bg-sidebar-active: #1e293b;
+    --text-primary: #f1f5f9;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --border: #334155;
+    --accent: #818cf8;
+    --accent-hover: #6366f1;
+    
+    /* Dark Mode RAG Status Colors */
+    --emerald-bg: rgba(16, 185, 129, 0.15);
+    --emerald-text: #34d399;
+    --emerald-border: rgba(16, 185, 129, 0.3);
+    
+    --amber-bg: rgba(245, 158, 11, 0.15);
+    --amber-text: #fbbf24;
+    --amber-border: rgba(245, 158, 11, 0.3);
+    
+    --rose-bg: rgba(244, 63, 94, 0.15);
+    --rose-text: #fb7185;
+    --rose-border: rgba(244, 63, 94, 0.3);
+    
+    --neutral-bg: rgba(148, 163, 184, 0.15);
+    --neutral-text: #94a3b8;
+    --neutral-border: rgba(148, 163, 184, 0.3);
+  }
+
+  body {
+    @apply antialiased transition-colors duration-300;
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+  }
+}
+
+@layer utilities {
+  .custom-scrollbar::-webkit-scrollbar {
+    width: 4px;
+  }
+  .custom-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  .custom-scrollbar::-webkit-scrollbar-thumb {
+    background-color: var(--border);
+    border-radius: 9999px;
+  }
+}

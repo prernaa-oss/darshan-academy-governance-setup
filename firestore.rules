@@ -1,0 +1,10 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // WARNING: This allows public access to your database.
+    // Since Firebase Auth was removed, we can no longer check request.auth.
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

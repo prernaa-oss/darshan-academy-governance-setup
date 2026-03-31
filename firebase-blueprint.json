@@ -1,0 +1,61 @@
+{
+  "entities": {
+    "School": {
+      "title": "School",
+      "description": "A Darshan Academy school instance.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique school ID (e.g., 'ambala')." },
+        "name": { "type": "string", "description": "School name." },
+        "location": { "type": "string", "description": "State/Location." },
+        "overallScore": { "type": "number", "description": "Latest overall health score (0-100)." },
+        "pillarScores": {
+          "type": "object",
+          "description": "Latest scores for each of the 8 pillars (0-100)."
+        }
+      },
+      "required": ["id", "name", "location"]
+    },
+    "KPIData": {
+      "title": "KPI Data",
+      "description": "Monthly KPI data for a specific school.",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "description": "Reference to the school ID." },
+        "month": { "type": "string", "description": "Month in YYYY-MM format." },
+        "pillar": { "type": "string", "description": "The governance pillar name." },
+        "kpi": { "type": "string", "description": "The KPI name." },
+        "value": { "type": "number", "description": "The actual value." },
+        "target": { "type": "number", "description": "The target value." },
+        "status": { "type": "string", "enum": ["green", "amber", "red"], "description": "RAG status." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last updated timestamp." }
+      },
+      "required": ["schoolId", "month", "pillar", "kpi", "value", "target", "status"]
+    },
+    "User": {
+      "title": "User",
+      "description": "Admin user profile.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID." },
+        "email": { "type": "string", "description": "User email." },
+        "role": { "type": "string", "enum": ["admin", "head_of_schools"], "description": "User role." }
+      },
+      "required": ["uid", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/schools/{schoolId}": {
+      "schema": "School",
+      "description": "Collection of 24 Darshan Academy schools."
+    },
+    "/kpi_data/{dataId}": {
+      "schema": "KPIData",
+      "description": "Monthly KPI data entries for all schools."
+    },
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "Admin user profiles."
+    }
+  }
+}
