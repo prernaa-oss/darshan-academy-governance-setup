@@ -16,6 +16,7 @@ import {
   PolarAngleAxis, PolarRadiusAxis, Radar, ScatterChart, Scatter, ZAxis, FunnelChart, Funnel, LabelList
 } from 'recharts';
 import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 import { 
   db, handleFirestoreError, OperationType 
 } from './firebase';
@@ -396,7 +397,7 @@ const BulkUploadModal = ({ isOpen, onClose, onUpload, error, isUploading }: any)
                   file ? "border-[var(--emerald-text)] bg-[var(--emerald-text)]/5" : "border-[var(--border)] hover:border-[var(--accent)] hover:bg-[var(--accent)]/5"
                 )}
               >
-                <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".csv" className="hidden" />
+                <input type="file" ref={fileInputRef} onChange={handleFileChange} accept=".csv,.xlsx,.xls" className="hidden" />
                 <div className={cn(
                   "w-16 h-16 rounded-2xl flex items-center justify-center mb-4 shadow-lg",
                   file ? "bg-[var(--emerald-text)] text-white" : "bg-[var(--accent)]/10 text-[var(--accent)]"
@@ -404,7 +405,7 @@ const BulkUploadModal = ({ isOpen, onClose, onUpload, error, isUploading }: any)
                   <Download className="w-8 h-8" />
                 </div>
                 <p className="text-sm font-black text-[var(--text-primary)] uppercase tracking-widest">
-                  {file ? file.name : "Drop CSV file here or click to browse"}
+                  {file ? file.name : "Drop CSV or Excel file here or click to browse"}
                 </p>
                 <p className="text-[10px] text-[var(--text-muted)] font-bold uppercase tracking-widest mt-2">
                   Required columns: schoolId, kpiId, month, value
@@ -1055,72 +1056,101 @@ export default function App() {
     setIsUploadingBulk(true);
     setBulkUploadError('');
     
-    Papa.parse(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: async (results) => {
-        const data = results.data as any[];
-        const validEntries: KPIDataEntry[] = [];
+    const fileExtension = file.name.split('.').pop()?.toLowerCase();
+
+    const processData = async (data: any[]) => {
+      const validEntries: KPIDataEntry[] = [];
+      
+      for (const row of data) {
+        const schoolId = row.schoolId;
+        const kpiId = row.kpiId;
+        const month = row.month;
+        const value = parseFloat(row.value);
         
-        for (const row of data) {
-          const schoolId = row.schoolId;
-          const kpiId = row.kpiId;
-          const month = row.month;
-          const value = parseFloat(row.value);
-          
-          if (!schoolId || !kpiId || !month || isNaN(value)) continue;
-          
-          const kpi = KPIS.find(k => k.id === kpiId);
-          if (!kpi) continue;
-          
-          let status: RAGStatus = 'red';
-          if (kpi.isInverse) {
-            if (value > kpi.thresholds.amber) status = 'red';
-            else if (value > kpi.thresholds.green) status = 'amber';
-            else status = 'green';
-          } else {
-            if (value < kpi.thresholds.amber) status = 'red';
-            else if (value < kpi.thresholds.green) status = 'amber';
-            else status = 'green';
-          }
-          
-          validEntries.push({
-            schoolId,
-            kpiId,
-            pillarId: kpi.pillarId,
-            month,
-            value,
-            target: kpi.target,
-            status,
-            updatedAt: Timestamp.now()
-          });
+        if (!schoolId || !kpiId || !month || isNaN(value)) continue;
+        
+        const kpi = KPIS.find(k => k.id === kpiId);
+        if (!kpi) continue;
+        
+        let status: RAGStatus = 'red';
+        if (kpi.isInverse) {
+          if (value > kpi.thresholds.amber) status = 'red';
+          else if (value > kpi.thresholds.green) status = 'amber';
+          else status = 'green';
+        } else {
+          if (value < kpi.thresholds.amber) status = 'red';
+          else if (value < kpi.thresholds.green) status = 'amber';
+          else status = 'green';
         }
         
-        if (validEntries.length === 0) {
-          setBulkUploadError("No valid entries found in the CSV file.");
-          setIsUploadingBulk(false);
-          return;
+        validEntries.push({
+          schoolId,
+          kpiId,
+          pillarId: kpi.pillarId,
+          month,
+          value,
+          target: kpi.target,
+          status,
+          updatedAt: Timestamp.now()
+        });
+      }
+      
+      if (validEntries.length === 0) {
+        setBulkUploadError("No valid entries found in the file.");
+        setIsUploadingBulk(false);
+        return;
+      }
+      
+      try {
+        for (const entry of validEntries) {
+          const dataId = `${entry.schoolId}_${entry.kpiId}_${entry.month}`;
+          await setDoc(doc(db, 'kpi_data', dataId), entry);
         }
-        
-        try {
-          for (const entry of validEntries) {
-            const dataId = `${entry.schoolId}_${entry.kpiId}_${entry.month}`;
-            await setDoc(doc(db, 'kpi_data', dataId), entry);
-          }
-          setIsBulkUploadOpen(false);
-        } catch (error) {
-          console.error("Bulk upload error:", error);
-          setBulkUploadError("Failed to upload data to Firestore.");
-        } finally {
-          setIsUploadingBulk(false);
-        }
-      },
-      error: (error) => {
-        console.error("CSV parse error:", error);
-        setBulkUploadError("Failed to parse CSV file.");
+        setIsBulkUploadOpen(false);
+      } catch (error) {
+        console.error("Bulk upload error:", error);
+        setBulkUploadError("Failed to upload data to Firestore.");
+      } finally {
         setIsUploadingBulk(false);
       }
-    });
+    };
+
+    if (fileExtension === 'csv') {
+      Papa.parse(file, {
+        header: true,
+        skipEmptyLines: true,
+        complete: (results) => processData(results.data),
+        error: (error) => {
+          console.error("CSV parse error:", error);
+          setBulkUploadError("Failed to parse CSV file.");
+          setIsUploadingBulk(false);
+        }
+      });
+    } else if (fileExtension === 'xlsx' || fileExtension === 'xls') {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = new Uint8Array(e.target?.result as ArrayBuffer);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const sheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[sheetName];
+          const jsonData = XLSX.utils.sheet_to_json(worksheet);
+          processData(jsonData);
+        } catch (error) {
+          console.error("Excel parse error:", error);
+          setBulkUploadError("Failed to parse Excel file.");
+          setIsUploadingBulk(false);
+        }
+      };
+      reader.onerror = () => {
+        setBulkUploadError("Failed to read file.");
+        setIsUploadingBulk(false);
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      setBulkUploadError("Unsupported file format. Please use CSV or Excel.");
+      setIsUploadingBulk(false);
+    }
   };
 
   const [deletingEntryId, setDeletingEntryId] = useState<string | null>(null);
@@ -1139,7 +1169,7 @@ export default function App() {
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
   const handleClearAllData = async () => {
-    if (!userProfile || userProfile.role !== 'admin') return;
+    if (!userProfile || (userProfile.role !== 'admin' && userProfile.role !== 'super_admin')) return;
     
     try {
       const querySnapshot = await getDocs(collection(db, 'kpi_data'));
@@ -1259,7 +1289,7 @@ export default function App() {
                   type="text" 
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  placeholder="DA@Admin" 
+                  placeholder="Enter username" 
                   className="w-full p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border)] text-sm font-bold focus:ring-2 focus:ring-[var(--accent)]/20 outline-none transition-all text-[var(--text-primary)]"
                   required
                 />
@@ -1270,7 +1300,7 @@ export default function App() {
                   type="password" 
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
-                  placeholder="Admin1234" 
+                  placeholder="Enter password" 
                   className="w-full p-3.5 rounded-xl bg-[var(--bg-main)] border border-[var(--border)] text-sm font-bold focus:ring-2 focus:ring-[var(--accent)]/20 outline-none transition-all text-[var(--text-primary)]"
                   required
                 />
@@ -1934,7 +1964,7 @@ export default function App() {
                       onClick={() => setIsBulkUploadOpen(true)}
                       className="flex items-center gap-2 px-4 py-2 bg-[var(--accent)] text-white rounded-lg font-bold text-sm hover:bg-[var(--accent-hover)] transition-colors"
                     >
-                      <Download className="w-4 h-4" /> BULK DATA UPLOAD (CSV)
+                      <Download className="w-4 h-4" /> BULK DATA UPLOAD (CSV/EXCEL)
                     </button>
                     <button 
                       onClick={() => setIsExportSelectorOpen(true)}
